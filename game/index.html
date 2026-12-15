@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Twin Reef: a spot-the-difference game in a bright tropical lagoon. Four reefs, seven differences each, tide clock, combos, hints and a mirrored magnifier.">
+<title>Twin Reef — Spot the Difference</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    font-family: "Trebuchet MS", "Segoe UI", Verdana, sans-serif;
+    background: linear-gradient(180deg, #04263a 0%, #07425c 55%, #0a5a72 100%);
+    color: #ffffff;
+    overflow-x: hidden;
+  }
+  #app { max-width: 1272px; margin: 0 auto; padding: 10px 14px 12px; }
+  #hud {
+    display: flex; align-items: center; gap: 14px;
+    padding: 6px 4px 10px;
+  }
+  #brand { min-width: 252px; }
+  #brand h1 {
+    margin: 0; font-size: 31px; letter-spacing: 2px; line-height: 1;
+    color: #ffe9a8; text-shadow: 0 2px 0 #b3541e, 0 4px 10px rgba(0,0,0,.45);
+  }
+  #level-name { margin-top: 4px; font-size: 15px; font-weight: bold; color: #aee9ff; letter-spacing: .4px; }
+  #counter {
+    flex: 1; text-align: center; font-size: 27px; font-weight: 900; letter-spacing: .5px;
+    background: linear-gradient(180deg, #ffd94d, #ffb52e); color: #4a2c00;
+    border: 3px solid #fff3c4; border-radius: 999px; padding: 8px 10px;
+    box-shadow: 0 4px 14px rgba(0,0,0,.4);
+    white-space: nowrap;
+  }
+  #stats { min-width: 252px; text-align: right; }
+  #score-line { font-size: 21px; font-weight: 900; color: #ffffff; }
+  #score-line .label { color: #8fd8f2; font-size: 14px; letter-spacing: 1px; }
+  #hearts { font-size: 19px; letter-spacing: 3px; color: #ff5d73; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+  #hearts .lost { color: rgba(255,255,255,.28); }
+  #timer-row { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; }
+  #timer-label { font-size: 14px; font-weight: bold; letter-spacing: 1px; color: #aee9ff; }
+  #timer-track {
+    flex: 1; height: 16px; border-radius: 999px; overflow: hidden;
+    background: rgba(0,0,0,.45); border: 2px solid rgba(255,255,255,.55);
+  }
+  #timer-bar {
+    height: 100%; width: 100%; border-radius: 999px;
+    background: linear-gradient(90deg, #2ee6a8, #b6f34d);
+    transition: width .25s linear;
+  }
+  #timer-bar.low { background: linear-gradient(90deg, #ff4040, #ff9a3d); }
+  #timer-text { font-size: 20px; font-weight: 900; min-width: 74px; text-align: right; font-variant-numeric: tabular-nums; }
+  #timer-text.low { color: #ff8080; }
+  #panels { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .panel-wrap { position: relative; }
+  .panel-tag {
+    position: absolute; top: 10px; left: 12px; z-index: 3;
+    background: rgba(3, 42, 60, .78); color: #c9f2ff; font-weight: 900;
+    font-size: 14px; letter-spacing: 2px; padding: 4px 12px; border-radius: 999px;
+    border: 2px solid rgba(255,255,255,.6); pointer-events: none;
+  }
+  canvas.scene {
+    display: block; width: 100%; aspect-ratio: 612 / 500; height: auto;
+    border: 4px solid #eaf9ff; border-radius: 18px; cursor: crosshair;
+    box-shadow: 0 10px 28px rgba(0,0,0,.5); background: #7fd4e8;
+  }
+  canvas.scene.shake { animation: shake .32s ease-in-out; }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-7px); }
+    55% { transform: translateX(6px); }
+    80% { transform: translateX(-3px); }
+  }
+  #footer {
+    display: flex; align-items: center; gap: 12px; padding-top: 11px; flex-wrap: wrap;
+  }
+  #dots { display: flex; gap: 7px; align-items: center; }
+  .dot {
+    width: 19px; height: 19px; border-radius: 50%;
+    border: 3px solid rgba(255,255,255,.75); background: rgba(255,255,255,.14);
+  }
+  .dot.found { background: #37e08b; border-color: #d8ffe9; box-shadow: 0 0 9px #37e08b; }
+  #combo { font-size: 18px; font-weight: 900; color: #ffd94d; min-width: 118px; }
+  #message { flex: 1; text-align: center; font-size: 17px; font-weight: bold; color: #d9f6ff; min-width: 220px; }
+  .btn {
+    font: inherit; font-size: 16px; font-weight: 900; cursor: pointer;
+    color: #07304a; background: linear-gradient(180deg, #ffffff, #bfe9f7);
+    border: 3px solid #eaf9ff; border-radius: 999px; padding: 8px 17px;
+    box-shadow: 0 3px 9px rgba(0,0,0,.4);
+  }
+  .btn:hover { filter: brightness(1.07); }
+  .btn:active { transform: translateY(1px); }
+  .btn.on { background: linear-gradient(180deg, #ffe27a, #ffb52e); color: #4a2c00; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  #overlay {
+    position: absolute; inset: 0; z-index: 5; display: none;
+    align-items: center; justify-content: center;
+    background: rgba(2, 32, 48, .62); border-radius: 18px;
+  }
+  #overlay.show { display: flex; }
+  #overlay-card {
+    background: linear-gradient(180deg, #0d5a78, #083d57);
+    border: 4px solid #eaf9ff; border-radius: 22px; padding: 24px 30px;
+    text-align: center; box-shadow: 0 16px 44px rgba(0,0,0,.6); max-width: 92%;
+  }
+  #overlay-card h2 { margin: 0 0 8px; font-size: 38px; color: #ffe9a8; letter-spacing: 1px; }
+  #overlay-card p { margin: 6px 0; font-size: 18px; color: #d9f6ff; }
+  #overlay-stars { font-size: 52px; letter-spacing: 10px; color: #ffd94d; text-shadow: 0 3px 0 #b3541e; }
+  #overlay-stars .off { color: rgba(255,255,255,.3); text-shadow: none; }
+  #overlay-buttons { display: flex; gap: 12px; justify-content: center; margin-top: 16px; flex-wrap: wrap; }
+  #level-cards { display: flex; gap: 14px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
+  .level-card {
+    width: 252px; padding: 10px; border-radius: 16px; cursor: pointer;
+    background: rgba(255,255,255,.1); border: 3px solid rgba(255,255,255,.55);
+    color: #ffffff; font: inherit; text-align: center;
+  }
+  .level-card:hover { border-color: #ffd94d; }
+  .level-card.locked { opacity: .45; cursor: default; }
+  .level-card canvas { width: 100%; height: auto; border-radius: 10px; display: block; }
+  .level-card .card-name { font-size: 18px; font-weight: 900; margin-top: 8px; }
+  .level-card .card-sub { font-size: 14px; color: #aee9ff; margin-top: 2px; }
+  .level-card .card-stars { font-size: 21px; color: #ffd94d; letter-spacing: 4px; }
+  .level-card .card-stars .off { color: rgba(255,255,255,.3); }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <div id="brand">
+      <h1>TWIN REEF</h1>
+      <div id="level-name">Level 1 · Shallow Reef</div>
+    </div>
+    <div id="counter">0 of 7 found · 7 remaining</div>
+    <div id="stats">
+      <div id="score-line"><span class="label">SCORE</span> <span id="score">0</span></div>
+      <div id="hearts" aria-label="hearts remaining"></div>
+    </div>
+  </div>
+  <div id="timer-row">
+    <div id="timer-label">TIDE CLOCK</div>
+    <div id="timer-track"><div id="timer-bar"></div></div>
+    <div id="timer-text">2:30</div>
+  </div>
+  <div id="panels">
+    <div class="panel-wrap">
+      <div class="panel-tag">LEFT REEF</div>
+      <canvas id="panel-left" class="scene" width="612" height="500" aria-label="Left reef picture. Click a difference."></canvas>
+    </div>
+    <div class="panel-wrap">
+      <div class="panel-tag">RIGHT REEF</div>
+      <canvas id="panel-right" class="scene" width="612" height="500" aria-label="Right reef picture. Click a difference."></canvas>
+    </div>
+    <div id="overlay"><div id="overlay-card"></div></div>
+  </div>
+  <div id="footer">
+    <div id="dots" aria-label="differences progress"></div>
+    <div id="combo"></div>
+    <div id="message">Click a difference on either reef!</div>
+    <button id="btn-hint" class="btn" type="button">Hint (3)</button>
+    <button id="btn-zoom" class="btn" type="button">Magnifier: Off</button>
+    <button id="btn-pause" class="btn" type="button">Pause</button>
+    <button id="btn-map" class="btn" type="button">Reef Map</button>
+    <button id="btn-restart" class="btn" type="button">Restart</button>
+  </div>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
